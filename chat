@@ -1,0 +1,189 @@
+<!DOCTYPE html>
+<html lang="rw">
+<head>
+<meta charset="UTF-8">
+<title>IoT Dashboard</title>
+
+<!-- Chart.js -->
+<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+
+<style>
+body{
+    font-family: Arial;
+    text-align: center;
+    background: #f4f4f4;
+    margin: 0;
+    padding: 20px;
+}
+
+h2{
+    background: #007bff;
+    color: white;
+    padding: 10px;
+    margin: 0 0 15px 0;
+}
+
+h3{
+    margin: 5px;
+}
+
+canvas{
+    background: white;
+    margin: 15px auto;
+    display: block;
+}
+
+table{
+    width: 85%;
+    margin: auto;
+    background: white;
+    border-collapse: collapse;
+}
+
+th{
+    background: #007bff;
+    color: white;
+    padding: 10px;
+}
+
+td{
+    padding: 6px;
+}
+
+button{
+    background: red;
+    color: white;
+    border: none;
+    padding: 5px;
+}
+</style>
+
+</head>
+
+<body>
+
+<h2>DHT11 IoT Dashboard</h2>
+
+<!-- Latest values -->
+<h3>Temperature: <span id="temp">--</span> °C</h3>
+<h3>Humidity: <span id="hum">--</span> %</h3>
+
+<!-- CHART -->
+<canvas id="chart" width="400" height="200"></canvas>
+
+<br>
+
+<!-- TABLE -->
+<table border="1">
+    <thead>
+        <tr>
+            <th>ID</th>
+            <th>Temp</th>
+            <th>Hum</th>
+            <th>Time</th>
+            <th>Action</th>
+        </tr>
+    </thead>
+
+    <tbody id="table"></tbody>
+</table>
+
+<script>
+
+let chart;
+
+// INIT CHART
+function initChart(){
+    chart = new Chart(document.getElementById("chart"), {
+        type: "line",
+        data: {
+            labels: [],
+            datasets: [
+                {
+                    label: "Temperature (°C)",
+                    data: [],
+                    borderColor: "red",
+                    fill: false
+                },
+                {
+                    label: "Humidity (%)",
+                    data: [],
+                    borderColor: "blue",
+                    fill: false
+                }
+            ]
+        }
+    });
+}
+
+// UPDATE CHART
+function updateChart(data){
+    let labels = [];
+    let temp = [];
+    let hum = [];
+
+    data.slice().reverse().forEach(row => {
+        labels.push(row.created_at);
+        temp.push(row.temperature);
+        hum.push(row.humidity);
+    });
+
+    chart.data.labels = labels;
+    chart.data.datasets[0].data = temp;
+    chart.data.datasets[1].data = hum;
+    chart.update();
+}
+
+// LOAD DATA
+function loadData(){
+    fetch("iot_project/select.php")
+    .then(res => res.json())
+    .then(data => {
+
+        let table = document.getElementById("table");
+        table.innerHTML = "";
+
+        if(data.length > 0){
+
+            // latest values
+            document.getElementById("temp").innerText = data[0].temperature;
+            document.getElementById("hum").innerText = data[0].humidity;
+
+            // table
+            data.forEach(row => {
+                table.innerHTML += `
+                    <tr>
+                        <td>${row.id}</td>
+                        <td>${row.temperature}</td>
+                        <td>${row.humidity}</td>
+                        <td>${row.created_at}</td>
+                        <td><button onclick="deleteRow(${row.id})">Del</button></td>
+                    </tr>
+                `;
+            });
+
+            // chart update
+            updateChart(data);
+        }
+    });
+}
+
+// DELETE
+function deleteRow(id){
+    fetch("iot_project/delete.php?id=" + id)
+    .then(() => loadData());
+}
+
+// INIT
+window.onload = function(){
+    initChart();
+    loadData();
+};
+
+// AUTO REFRESH
+setInterval(loadData, 5000);
+
+</script>
+
+</body>
+</html>
